@@ -1,0 +1,7 @@
+{
+  "total_edges_evaluated": 720695,
+  "homophily_ratio": 0.9109,
+  "human_human_edges": 655977,
+  "bot_bot_edges": 518,
+  "cross_class_edges": 64200
+}
