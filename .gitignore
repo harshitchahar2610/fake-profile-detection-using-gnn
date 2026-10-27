@@ -11,15 +11,15 @@ venv/
 ENV/
 .env
 
-# Large raw datasets and archives
-data/raw/*.zip
-data/raw/*.tar.gz
-data/raw/*.pt
-
-# Checkpoints and models if too large
-*.pth
+# Data & Data-derived files (CC BY-NC-ND 4.0 License Compliance)
+data/
+data/raw/
+data/processed/
 *.pt
-!tests/fixtures/*.pt
+*.pth
+*.joblib
+models/checkpoints/
+models/preprocessing/
 
 # Distribution / packaging
 dist/
@@ -39,4 +39,3 @@ frontend/.vite/
 
 # Results / logs
 results/logs/*.log
-
