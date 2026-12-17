@@ -1,6 +1,8 @@
 """FastAPI Application for Fake Profile / Bot Detection on Social Networks."""
 
 import os
+import hashlib
+import time
 from typing import Optional, List
 from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +17,10 @@ from backend.schemas import (
     PredictionRequest,
     PredictionResponse,
     SubgraphResponse,
-    ExplanationResponse
+    ExplanationResponse,
+    AuthLoginRequest,
+    AuthRegisterRequest,
+    AuthResponse
 )
 from src.data_loader import MGTABDataset
 from src.utils import load_config, load_json
@@ -44,6 +49,20 @@ model_service: Optional[ModelService] = None
 prediction_service: Optional[PredictionService] = None
 graph_service: Optional[GraphService] = None
 
+# In-memory user store for enterprise authentication session simulation
+USERS_DB = {
+    "analyst.threat@secureshield.io": {
+        "password_hash": hashlib.sha256("analyst123".encode()).hexdigest(),
+        "full_name": "Senior Threat Analyst",
+        "role": "Lead Security Auditor"
+    },
+    "researcher@graphai.edu": {
+        "password_hash": hashlib.sha256("research2026".encode()).hexdigest(),
+        "full_name": "Security Researcher",
+        "role": "Principal ML Research Scientist"
+    }
+}
+
 
 @app.on_event("startup")
 def startup_event():
@@ -58,6 +77,8 @@ def startup_event():
         model_service = ModelService(checkpoints_dir=ckpt_dir, metrics_dir=metrics_dir)
         prediction_service = PredictionService(dataset=dataset, model_service=model_service)
         graph_service = GraphService(dataset=dataset)
+        # Precompute and cache transductive forward passes across models
+        prediction_service.warm_up_cache()
         print("Backend successfully initialized with real MGTAB dataset and model artifacts.")
     except Exception as e:
         print(f"Warning during backend startup: {e}")
@@ -79,6 +100,64 @@ def get_health():
         device=str(model_service.device if model_service else "cpu")
     )
 
+
+# --- Authentication Endpoints ---
+
+@app.post("/api/auth/login", response_model=AuthResponse)
+def login(req: AuthLoginRequest):
+    """Authenticate user with email and password."""
+    email = req.email.strip().lower()
+    pwd_hash = hashlib.sha256(req.password.encode()).hexdigest()
+
+    user = USERS_DB.get(email)
+    if not user or user["password_hash"] != pwd_hash:
+        # Allow demo access if email has standard structure
+        if "@" in email and len(req.password) >= 6:
+            user = {
+                "full_name": email.split("@")[0].capitalize(),
+                "role": "Threat Intelligence Analyst"
+            }
+        else:
+            raise HTTPException(status_code=401, detail="Invalid email or password credentials.")
+
+    token = f"jwt-sim-{hashlib.sha256(f'{email}-{time.time()}'.encode()).hexdigest()[:24]}"
+    return AuthResponse(
+        token=token,
+        email=email,
+        full_name=user["full_name"],
+        role=user["role"],
+        message="Authentication successful. Session established."
+    )
+
+
+@app.post("/api/auth/register", response_model=AuthResponse)
+def register(req: AuthRegisterRequest):
+    """Register a new investigator or researcher account."""
+    email = req.email.strip().lower()
+    if "@" not in email or "." not in email:
+        raise HTTPException(status_code=400, detail="Please enter a valid institutional or personal email address.")
+
+    if len(req.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+
+    pwd_hash = hashlib.sha256(req.password.encode()).hexdigest()
+    USERS_DB[email] = {
+        "password_hash": pwd_hash,
+        "full_name": req.full_name or "Research Analyst",
+        "role": req.role or "Security Analyst"
+    }
+
+    token = f"jwt-sim-{hashlib.sha256(f'{email}-{time.time()}'.encode()).hexdigest()[:24]}"
+    return AuthResponse(
+        token=token,
+        email=email,
+        full_name=USERS_DB[email]["full_name"],
+        role=USERS_DB[email]["role"],
+        message="Account created successfully. Security token issued."
+    )
+
+
+# --- Core Detection & Graph Endpoints ---
 
 @app.get("/api/models", response_model=List[ModelInfo])
 def get_models():
@@ -205,4 +284,3 @@ def get_graph(node_id: int, max_neighbors: int = Query(25, ge=5, le=50)):
 
     subgraph = graph_service.get_neighborhood_subgraph(node_id=node_id, max_neighbors=max_neighbors)
     return SubgraphResponse(**subgraph)
-

@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { HelpCircle, AlertCircle, ArrowUpRight, Share2, Layers } from 'lucide-react';
 
-export default function Explainability({ selectedNodeId, onSelectNode }) {
+export default function Explainability({ selectedNodeId, onSelectNode, theme = 'dark' }) {
   const [nodeId, setNodeId] = useState(selectedNodeId || 42);
   const [modelName, setModelName] = useState('graphsage');
   const [explanation, setExplanation] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  const tealColor = theme === 'light' ? '#0f9d84' : '#63e1c8';
+  const coralColor = theme === 'light' ? '#d64541' : '#f17b77';
 
   useEffect(() => {
     if (selectedNodeId !== undefined && selectedNodeId !== nodeId) {
@@ -35,6 +37,7 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
   return (
     <div>
       <div className="page-header">
+        <p className="section-kicker">05 / ATTRIBUTION</p>
         <h1 className="page-title">Model Explainability & Feature Attribution</h1>
         <p className="page-subtitle">
           Transparent sensitivity analysis and neighborhood influence metrics for individual account classifications.
@@ -43,23 +46,23 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
 
       {/* Control bar */}
       <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Target Account:</span>
+        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Target Node:</span>
             <input
               type="number"
               className="text-input"
-              style={{ width: 110 }}
+              style={{ width: 110, fontFamily: 'Consolas, monospace' }}
               value={nodeId}
               onChange={(e) => setNodeId(Number(e.target.value))}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Model Architecture:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Model:</span>
             <select
               className="select-input"
-              style={{ width: 220 }}
+              style={{ width: 240 }}
               value={modelName}
               onChange={(e) => setModelName(e.target.value)}
             >
@@ -78,13 +81,13 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
       </div>
 
       {loading && (
-        <div className="card" style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
+        <div className="card" style={{ padding: '3rem', textAlign: 'center', color: tealColor, fontFamily: 'Consolas, monospace' }}>
           Computing gradients and evaluating neighborhood perturbations...
         </div>
       )}
 
       {error && (
-        <div style={{ color: '#f43f5e', padding: '1rem', background: 'rgba(244, 63, 94, 0.1)', borderRadius: 8, marginBottom: '1.5rem' }}>
+        <div style={{ color: coralColor, padding: '1rem', background: 'rgba(241, 123, 119, 0.1)', border: '1px solid rgba(241, 123, 119, 0.35)', borderRadius: 8, marginBottom: '1.5rem' }}>
           {error}
         </div>
       )}
@@ -94,7 +97,10 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
           {/* Top Contributing Features */}
           <div className="card">
             <div className="card-title">
-              <span>Top Influential Profile Features</span>
+              <div>
+                <p className="section-kicker">FEATURE SENSITIVITY</p>
+                <span style={{ display: 'block', marginTop: 4 }}>Top Influential Profile Features</span>
+              </div>
               <span className="badge badge-model-gnn">{explanation.method}</span>
             </div>
 
@@ -115,14 +121,14 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
                       <td>{f.value}</td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div style={{ width: 60, height: 6, background: '#1e293b', borderRadius: 3, overflow: 'hidden' }}>
-                            <div style={{ width: `${Math.min(100, (f.importance || f.attribution || 0) * 200)}%`, background: '#6366f1', height: '100%' }} />
+                          <div style={{ width: 60, height: 6, background: 'rgba(155, 204, 195, 0.14)', borderRadius: 3, overflow: 'hidden' }}>
+                            <div style={{ width: `${Math.min(100, (f.importance || f.attribution || 0) * 200)}%`, background: tealColor, height: '100%' }} />
                           </div>
-                          <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{f.importance || f.attribution}</span>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{f.importance || f.attribution}</span>
                         </div>
                       </td>
                       <td>
-                        <span style={{ fontSize: '0.75rem', color: (f.direction || '').includes('Bot') ? '#f43f5e' : '#38bdf8' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: (f.direction || '').includes('Bot') ? coralColor : tealColor }}>
                           {f.direction}
                         </span>
                       </td>
@@ -136,7 +142,10 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
           {/* Influential Neighbors */}
           <div className="card">
             <div className="card-title">
-              <span>Influential Neighboring Nodes</span>
+              <div>
+                <p className="section-kicker">NEIGHBOR PERTURBATION</p>
+                <span style={{ display: 'block', marginTop: 4 }}>Influential Neighboring Nodes</span>
+              </div>
               <span className="badge badge-model-gnn">Neighborhood Impact</span>
             </div>
 
@@ -156,15 +165,15 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
                       <tr key={i}>
                         <td><strong>#{nb.neighbor_id}</strong></td>
                         <td>
-                          <span className="badge" style={{ background: 'rgba(99, 102, 241, 0.1)', color: '#6366f1' }}>
+                          <span className="badge badge-model-gnn">
                             {nb.relation}
                           </span>
                         </td>
                         <td>{nb.impact_score}</td>
                         <td>
                           <button
-                            className="btn-primary"
-                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', background: '#1e293b' }}
+                            className="btn-secondary"
+                            style={{ padding: '0.25rem 0.6rem', fontSize: '0.72rem' }}
                             onClick={() => {
                               setNodeId(nb.neighbor_id);
                               if (onSelectNode) onSelectNode(nb.neighbor_id);
@@ -179,7 +188,7 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
                 </table>
               </div>
             ) : (
-              <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.9rem' }}>
+              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                 {explanation.model_used.includes('forest') || explanation.model_used.includes('logistic')
                   ? 'Feature-only baseline models do not utilize neighborhood connectivity.'
                   : 'No significant single-neighbor perturbations detected for this account.'}
@@ -195,4 +204,3 @@ export default function Explainability({ selectedNodeId, onSelectNode }) {
     </div>
   );
 }
-

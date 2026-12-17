@@ -1,6 +1,6 @@
-"""Pydantic schemas for request validation and response serialization."""
+"""Pydantic schemas for API request and response data models."""
 
-from typing import Dict, List, Optional, Any, Union
+from typing import Dict, List, Optional, Union, Any
 from pydantic import BaseModel, Field
 
 
@@ -18,8 +18,8 @@ class ModelInfo(BaseModel):
     type: str  # "Feature-Only" or "Graph-GNN"
     description: str
     checkpoint_available: bool
-    macro_f1: Optional[str] = None
-    accuracy: Optional[str] = None
+    checkpoint_file: str
+    preprocessor_file: str
 
 
 class MetricsResponse(BaseModel):
@@ -29,11 +29,11 @@ class MetricsResponse(BaseModel):
 
 class AccountSummary(BaseModel):
     node_id: int
-    ground_truth_label: Optional[int] = None
-    ground_truth_class: Optional[str] = None
-    followers_count: Optional[float] = None
-    friends_count: Optional[float] = None
-    verified: Optional[bool] = None
+    ground_truth_label: int
+    ground_truth_class: str
+    followers_count: float
+    friends_count: float
+    verified: bool
 
 
 class AccountDetail(BaseModel):
@@ -57,6 +57,13 @@ class PredictionResponse(BaseModel):
     predicted_class: str  # "Human" or "Bot"
     confidence: float
     probabilities: Dict[str, float]
+    split: Optional[str] = "test"
+    is_test_split: bool = False
+    ground_truth_label: Optional[int] = None
+    ground_truth_class: Optional[str] = None
+    risk_score: Optional[int] = None
+    risk_level: Optional[str] = None
+    signals: Optional[Dict[str, float]] = None
     disclaimer: str = (
         "Statistical model output probability. High confidence indicates strong alignment "
         "with benchmark behavioral patterns, not an absolute guarantee of account status."
@@ -98,3 +105,22 @@ class ExplanationResponse(BaseModel):
     influential_neighbors: Optional[List[Dict[str, Any]]] = None
     disclaimer: str
 
+
+class AuthLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AuthRegisterRequest(BaseModel):
+    email: str
+    password: str
+    full_name: Optional[str] = "Security Analyst"
+    role: Optional[str] = "Threat Intelligence Analyst"
+
+
+class AuthResponse(BaseModel):
+    token: str
+    email: str
+    full_name: str
+    role: str
+    message: str

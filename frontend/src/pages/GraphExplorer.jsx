@@ -1,24 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../services/api';
-import { Share2, ZoomIn, ZoomOut, RotateCcw, Info } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 
 const RELATION_COLORS = {
-  followers: '#6366f1',
-  friends: '#38bdf8',
-  mention: '#10b981',
-  reply: '#f59e0b',
-  quoted: '#ec4899',
-  url: '#8b5cf6',
-  hashtag: '#14b8a6'
+  followers: '#63e1c8', // Teal
+  friends: '#f2bb65',   // Amber
+  mention: '#f17b77',   // Coral
+  reply: '#8ea9a6',     // Muted Teal Gray
+  quoted: '#607b78',    // Dark Slate Teal
+  url: '#63e1c8',
+  hashtag: '#f2bb65'
 };
 
-export default function GraphExplorer({ selectedNodeId, onSelectNode }) {
+export default function GraphExplorer({ selectedNodeId, onSelectNode, theme = 'dark' }) {
   const [nodeId, setNodeId] = useState(selectedNodeId || 42);
   const [maxNeighbors, setMaxNeighbors] = useState(20);
+  const [evaluationMode, setEvaluationMode] = useState(false);
   const [graphData, setGraphData] = useState(null);
-  const [hoveredNode, setHoveredNode] = useState(null);
   const [loading, setLoading] = useState(false);
   const canvasRef = useRef(null);
+
+  const tealColor = theme === 'light' ? '#0f9d84' : '#63e1c8';
+  const coralColor = theme === 'light' ? '#d64541' : '#f17b77';
 
   useEffect(() => {
     if (selectedNodeId !== undefined && selectedNodeId !== nodeId) {
@@ -57,11 +60,9 @@ export default function GraphExplorer({ selectedNodeId, onSelectNode }) {
     const nodes = graphData.nodes;
     const edges = graphData.edges;
 
-    // Position center node in middle
     const positions = {};
     positions[graphData.center_node] = { x: centerX, y: centerY };
 
-    // Arrange neighbor nodes in concentric circle with subtle jitter
     const neighbors = nodes.filter(n => n.id !== graphData.center_node);
     const radius = Math.min(width, height) * 0.38;
 
@@ -83,9 +84,9 @@ export default function GraphExplorer({ selectedNodeId, onSelectNode }) {
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
-      ctx.strokeStyle = RELATION_COLORS[e.relation_type] || '#475569';
+      ctx.strokeStyle = RELATION_COLORS[e.relation_type] || '#607b78';
       ctx.lineWidth = 1.5;
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = theme === 'light' ? 0.65 : 0.55;
       ctx.stroke();
     });
 
@@ -97,34 +98,40 @@ export default function GraphExplorer({ selectedNodeId, onSelectNode }) {
       if (!pos) return;
 
       const isCenter = n.id === graphData.center_node;
-      const isBot = n.class_name === 'Bot';
       const nodeRadius = isCenter ? 18 : 10;
 
-      // Outer glow for target node
+      // Outer halo for target node
       if (isCenter) {
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, nodeRadius + 6, 0, 2 * Math.PI);
-        ctx.strokeStyle = '#6366f1';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = tealColor;
+        ctx.lineWidth = 2.5;
         ctx.stroke();
       }
 
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, nodeRadius, 0, 2 * Math.PI);
-      ctx.fillStyle = isBot ? '#f43f5e' : '#38bdf8';
+
+      // Node color: if evaluationMode is true, reveal bot/human ground truth; otherwise neutral teal/slate
+      if (evaluationMode) {
+        ctx.fillStyle = n.class_name === 'Bot' ? coralColor : tealColor;
+      } else {
+        ctx.fillStyle = isCenter ? tealColor : (theme === 'light' ? '#5c7c79' : '#2a4d4a');
+      }
+
       ctx.fill();
-      ctx.strokeStyle = '#0f172a';
+      ctx.strokeStyle = theme === 'light' ? '#ffffff' : '#071313';
       ctx.lineWidth = 2;
       ctx.stroke();
 
       // Label text
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = isCenter ? 'bold 12px sans-serif' : '10px sans-serif';
+      ctx.fillStyle = theme === 'light' ? '#0d2221' : '#ecf5f2';
+      ctx.font = isCenter ? 'bold 12px Consolas, monospace' : '10px Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`#${n.id}`, pos.x, pos.y + nodeRadius + 14);
+      ctx.fillText(`#${n.id}`, pos.x, pos.y + nodeRadius + 15);
     });
 
-  }, [graphData]);
+  }, [graphData, evaluationMode, theme, tealColor, coralColor]);
 
   // Click on canvas to select node
   const handleCanvasClick = (e) => {
@@ -156,25 +163,65 @@ export default function GraphExplorer({ selectedNodeId, onSelectNode }) {
 
   return (
     <div>
-      <div className="page-header">
-        <h1 className="page-title">Relational Graph Explorer</h1>
-        <p className="page-subtitle">
-          Interactive neighborhood topology visualizer revealing multi-relational social connections.
-        </p>
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <p className="section-kicker">03 / GRAPH TOPOLOGY</p>
+          <h1 className="page-title">Relational Graph Explorer</h1>
+          <p className="page-subtitle">
+            Interactive neighborhood topology visualizer revealing multi-relational social connections.
+          </p>
+        </div>
+
+        {/* Evaluation Mode Toggle */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          background: evaluationMode ? 'rgba(99, 225, 200, 0.08)' : 'var(--bg-secondary)',
+          border: `1px solid ${evaluationMode ? 'var(--teal)' : 'var(--border-color)'}`,
+          padding: '0.55rem 1rem',
+          borderRadius: 10
+        }}>
+          {evaluationMode ? <Eye size={18} color={tealColor} /> : <EyeOff size={18} color="var(--text-secondary)" />}
+          <div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: evaluationMode ? 'var(--text-primary)' : 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Evaluation Mode
+            </div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              {evaluationMode ? 'Coloring by ground-truth labels' : 'Coloring by topological identity'}
+            </div>
+          </div>
+          <button
+            onClick={() => setEvaluationMode(!evaluationMode)}
+            style={{
+              background: evaluationMode ? 'var(--teal)' : 'transparent',
+              color: evaluationMode ? '#061313' : 'var(--text-secondary)',
+              border: `1px solid ${evaluationMode ? 'var(--teal)' : 'var(--line-strong)'}`,
+              padding: '0.35rem 0.75rem',
+              borderRadius: 6,
+              fontSize: '0.72rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              marginLeft: '0.4rem'
+            }}
+          >
+            {evaluationMode ? 'ON' : 'OFF'}
+          </button>
+        </div>
       </div>
 
       <div className="card" style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <span style={{ fontSize: '0.9rem', color: '#94a3b8' }}>Target Account:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Target Node:</span>
             <input
               type="number"
               className="text-input"
-              style={{ width: 120 }}
+              style={{ width: 120, fontFamily: 'Consolas, monospace' }}
               value={nodeId}
               onChange={(e) => setNodeId(Number(e.target.value))}
             />
-            <span style={{ fontSize: '0.9rem', color: '#94a3b8' }}>Max Neighbors:</span>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Max Neighbors:</span>
             <select
               className="select-input"
               style={{ width: 100 }}
@@ -189,47 +236,50 @@ export default function GraphExplorer({ selectedNodeId, onSelectNode }) {
           </div>
 
           {/* Relation Colors Legend */}
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            {Object.entries(RELATION_COLORS).slice(0, 4).map(([rel, col]) => (
-              <div key={rel} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: '#94a3b8' }}>
+          <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+            {Object.entries(RELATION_COLORS).slice(0, 5).map(([rel, col]) => (
+              <div key={rel} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '11px', color: 'var(--text-secondary)', fontFamily: 'Consolas, monospace', textTransform: 'uppercase' }}>
                 <div style={{ width: 12, height: 3, backgroundColor: col, borderRadius: 2 }} />
                 <span>{rel}</span>
               </div>
             ))}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#38bdf8' }} />
-              <span style={{ color: '#38bdf8' }}>Human</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#f43f5e' }} />
-              <span style={{ color: '#f43f5e' }}>Bot</span>
-            </div>
+            {evaluationMode && (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', fontFamily: 'Consolas, monospace' }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: tealColor }} />
+                  <span style={{ color: tealColor }}>True Human</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', fontFamily: 'Consolas, monospace' }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: coralColor }} />
+                  <span style={{ color: coralColor }}>True Bot</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
 
       {/* Canvas Subgraph */}
-      <div className="card" style={{ padding: '0.5rem', background: '#070b13', position: 'relative' }}>
+      <div className="card" style={{ padding: '0.65rem', background: theme === 'light' ? '#f7fbfa' : '#081515', position: 'relative' }}>
         {loading && (
-          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', color: '#94a3b8' }}>
+          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', color: tealColor, fontFamily: 'Consolas, monospace', fontSize: 13 }}>
             Extracting neighborhood subgraph...
           </div>
         )}
         <canvas
           ref={canvasRef}
           width={1100}
-          height={550}
+          height={540}
           style={{ width: '100%', height: 'auto', display: 'block', cursor: 'pointer' }}
           onClick={handleCanvasClick}
         />
-        <div style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', color: '#64748b', display: 'flex', justifyContent: 'space-between' }}>
-          <span>Tip: Click on any neighboring node in the canvas to pivot the neighborhood graph to that account.</span>
+        <div style={{ padding: '0.6rem 1rem', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--line)', fontFamily: 'Consolas, monospace' }}>
+          <span>Tip: Click any neighboring node to pivot the subgraph to that account.</span>
           {graphData && (
-            <span>Showing {graphData.total_nodes} nodes, {graphData.total_edges} multi-relational edges</span>
+            <span style={{ color: tealColor }}>Showing {graphData.total_nodes} nodes • {graphData.total_edges} multi-relational edges</span>
           )}
         </div>
       </div>
     </div>
   );
 }
-
